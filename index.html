@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nova X1 Marketing Dashboard</title>
+<style>
+  :root { --blue: #1f5fa8; --blue-light: #dbe8f6; --blue-pale: #f3f7fc; --text: #1b2a3a; --muted: #5b6b7c; --line: #d5dfea; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: var(--text); font-family: Arial, Helvetica, sans-serif; font-size: 14px; }
+  header { background: var(--blue); color: #fff; padding: 18px 24px; }
+  header h1 { margin: 0; font-size: 22px; }
+  header p { margin: 4px 0 0; font-size: 13px; opacity: .9; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 40px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .tile { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: var(--blue-pale); }
+  .tile .label { color: var(--muted); font-size: 12px; }
+  .tile .value { color: var(--blue); font-size: 22px; font-weight: bold; margin-top: 4px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; margin: 24px 0 12px; }
+  .controls label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+  select { font: inherit; padding: 6px 10px; border: 1px solid var(--blue); border-radius: 6px; color: var(--text); background: #fff; min-width: 190px; }
+  .seg { display: inline-flex; border: 1px solid var(--blue); border-radius: 6px; overflow: hidden; }
+  .seg button { font: inherit; border: 0; background: #fff; color: var(--blue); padding: 7px 14px; cursor: pointer; }
+  .seg button.on { background: var(--blue); color: #fff; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-top: 12px; }
+  .card h2 { margin: 0 0 4px; font-size: 16px; }
+  .note { color: var(--muted); font-size: 12px; margin: 0 0 12px; }
+  .takeaway { background: var(--blue-light); border-radius: 6px; padding: 8px 12px; margin-bottom: 14px; }
+  .bar-row { display: grid; grid-template-columns: 170px 1fr 70px; align-items: center; gap: 10px; margin: 6px 0; }
+  .bar-name { font-size: 13px; text-align: right; }
+  .bar-track { position: relative; height: 20px; background: var(--blue-pale); border-radius: 4px; }
+  .bar { height: 100%; background: var(--blue); border-radius: 4px; }
+  .bar.below { background: #9dbbe0; }
+  .avg { position: absolute; top: -3px; bottom: -3px; border-left: 2px dashed var(--text); }
+  .bar-val { font-size: 13px; font-weight: bold; }
+  .legend { font-size: 12px; color: var(--muted); margin-top: 10px; }
+  .legend span { display: inline-block; width: 12px; height: 12px; vertical-align: -2px; margin: 0 4px 0 12px; border-radius: 2px; }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { border: 1px solid var(--line); padding: 6px 8px; text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { background: var(--blue); color: #fff; cursor: pointer; font-weight: normal; }
+  th.sorted { text-decoration: underline; }
+  tr.total td { font-weight: bold; background: var(--blue-pale); }
+  td.sel { background: var(--blue-light); font-weight: bold; }
+  details { margin-top: 12px; }
+  summary { cursor: pointer; color: var(--blue); font-weight: bold; }
+  .defs td { white-space: normal; text-align: left; }
+  @media (max-width: 600px) { .bar-row { grid-template-columns: 110px 1fr 60px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Nova X1 Launch – Marketing Dashboard</h1>
+  <p>30 YouTube videos · first 30 days after publishing · 20 paid, 10 organic</p>
+</header>
+<main>
+  <div class="tiles" id="tiles"></div>
+
+  <div class="controls">
+    <label>Compare by
+      <div class="seg" id="groupSeg">
+        <button data-g="Theme" class="on">Theme</button>
+        <button data-g="Format">Format</button>
+        <button data-g="Video">Video</button>
+      </div>
+    </label>
+    <label>Metric
+      <select id="metric"></select>
+    </label>
+    <label id="filterWrap" style="display:none">Show videos for theme
+      <select id="filter"></select>
+    </label>
+  </div>
+
+  <div class="card">
+    <h2 id="chartTitle"></h2>
+    <p class="note" id="chartNote"></p>
+    <div class="takeaway" id="takeaway"></div>
+    <div id="bars"></div>
+    <div class="legend"><span style="background:#1f5fa8"></span>better than campaign<span style="background:#9dbbe0"></span>worse than campaign<span style="border-left:2px dashed #1b2a3a;width:0;border-radius:0"></span>campaign value</div>
+  </div>
+
+  <div class="card">
+    <h2>All metrics</h2>
+    <p class="note">Click a column heading to sort. The selected metric is highlighted. N/A = organic video with no ads.</p>
+    <div class="table-wrap"><table id="tbl"></table></div>
+  </div>
+
+  <details>
+    <summary>How the metrics are calculated</summary>
+    <div class="card table-wrap"><table class="defs" id="defs"></table>
+      <p class="note" style="margin-top:10px">Group and campaign values sum the numerators and denominators first, then divide. Average % viewed for a group is the view-weighted average of the video percentages. ROAS is gross attributed revenue, not profit, and differences are associations, not proof of cause.</p>
+    </div>
+  </details>
+</main>
+
+<script>
+const DATA = {"cols": ["Video_ID", "Theme", "Format", "Duration_sec", "Thumbnail_Impressions", "Views_from_Impressions", "Total_Views", "Video_Likes", "Comment_Count", "Shares", "Avg_View_Duration_sec", "Subscribers_Gained", "Ad_Impressions", "Ad_Clicks", "Ad_Spend_INR", "Ad_Conversions", "Attributed_Revenue_INR"], "rows": [["V001", "Battery & performance", "Review", 60, 705336, 31135, 39461, 2216, 249, 330, 19.5, 169, 0, 0, 0.0, 0, 0], ["V002", "Camera & creators", "Review", 45, 384450, 16116, 33365, 899, 290, 307, 28.1, 144, 146894, 1707, 22964.63, 63, 1196937], ["V003", "Price & offers", "Review", 360, 303013, 12194, 70501, 4412, 350, 384, 175.4, 313, 100794, 1501, 23321.4, 75, 1424925], ["V004", "Software & support", "Review", 60, 725553, 19854, 26363, 1252, 381, 293, 43.5, 50, 0, 0, 0.0, 0, 0], ["V005", "Gaming & display", "Review", 360, 198834, 15856, 21242, 843, 419, 185, 243.6, 41, 67565, 1898, 22569.01, 30, 569970], ["V006", "Battery & performance", "Short demo", 180, 888578, 46433, 92389, 5932, 230, 1056, 75.7, 489, 373430, 3452, 18958.52, 213, 4046787], ["V007", "Camera & creators", "Short demo", 540, 163802, 10312, 42999, 2447, 280, 117, 304.3, 308, 0, 0, 0.0, 0, 0], ["V008", "Price & offers", "Short demo", 45, 867018, 38955, 52325, 2905, 321, 698, 34.0, 378, 298888, 9839, 59079.35, 623, 11836377], ["V009", "Software & support", "Short demo", 180, 126231, 6539, 32064, 886, 386, 257, 65.9, 105, 68312, 628, 6669.88, 31, 588969], ["V010", "Gaming & display", "Short demo", 60, 238233, 22088, 42850, 2199, 387, 291, 39.8, 305, 0, 0, 0.0, 0, 0], ["V011", "Battery & performance", "Comparison", 45, 447489, 45289, 76603, 4854, 237, 282, 22.8, 527, 247323, 6334, 70564.67, 199, 3780801], ["V012", "Camera & creators", "Comparison", 540, 617902, 41076, 86620, 3805, 319, 1205, 284.0, 412, 226941, 4207, 32022.65, 151, 2868849], ["V013", "Price & offers", "Comparison", 540, 856248, 39826, 57689, 3687, 313, 273, 384.6, 219, 0, 0, 0.0, 0, 0], ["V014", "Software & support", "Comparison", 360, 119002, 4129, 47094, 2837, 410, 245, 211.3, 350, 60472, 2012, 13779.94, 127, 2412873], ["V015", "Gaming & display", "Comparison", 45, 208814, 12539, 42428, 1542, 432, 270, 20.6, 234, 99951, 1686, 28590.88, 46, 873954], ["V016", "Battery & performance", "Review", 360, 316299, 27653, 77599, 3384, 221, 593, 131.1, 465, 0, 0, 0.0, 0, 0], ["V017", "Camera & creators", "Review", 360, 115486, 10805, 23430, 930, 278, 83, 137.5, 97, 54427, 1421, 5876.65, 42, 797958], ["V018", "Price & offers", "Review", 540, 195623, 16455, 37593, 1494, 335, 184, 182.8, 239, 111733, 3915, 69485.87, 77, 1462923], ["V019", "Software & support", "Review", 360, 578885, 15116, 32487, 1841, 389, 131, 188.5, 192, 0, 0, 0.0, 0, 0], ["V020", "Gaming & display", "Review", 60, 287422, 9175, 36537, 1583, 411, 321, 23.2, 242, 83374, 1449, 12663.75, 52, 987948], ["V021", "Battery & performance", "Short demo", 60, 564758, 52326, 110417, 7702, 243, 891, 26.5, 549, 329890, 9250, 61334.55, 571, 10848429], ["V022", "Camera & creators", "Short demo", 45, 725680, 29257, 62931, 1708, 325, 827, 32.9, 79, 0, 0, 0.0, 0, 0], ["V023", "Price & offers", "Short demo", 360, 628032, 37061, 89889, 5290, 321, 756, 251.8, 649, 247842, 5091, 85566.66, 86, 1633914], ["V024", "Software & support", "Short demo", 180, 494728, 37162, 71980, 4692, 398, 732, 136.5, 220, 314240, 5869, 102952.96, 91, 1728909], ["V025", "Gaming & display", "Short demo", 60, 443555, 43087, 85693, 5161, 395, 1046, 31.6, 408, 0, 0, 0.0, 0, 0], ["V026", "Battery & performance", "Comparison", 180, 234752, 14358, 63121, 3750, 252, 232, 64.9, 376, 100394, 2893, 12343.16, 164, 3115836], ["V027", "Camera & creators", "Comparison", 360, 124100, 5004, 16540, 1172, 324, 207, 142.6, 71, 32771, 271, 1842.99, 4, 75996], ["V028", "Price & offers", "Comparison", 45, 385266, 28299, 67435, 2456, 333, 233, 31.1, 142, 0, 0, 0.0, 0, 0], ["V029", "Software & support", "Comparison", 540, 638704, 25070, 50214, 1203, 378, 700, 284.0, 342, 262524, 9846, 75658.2, 393, 7466607], ["V030", "Gaming & display", "Comparison", 180, 534583, 47478, 57305, 4293, 393, 775, 86.8, 361, 222410, 4475, 48258.92, 157, 2982843]]};
+const V = DATA.rows.map(r => Object.fromEntries(DATA.cols.map((c, i) => [c, r[i]])));
+V.forEach(v => { v.Video = v.Video_ID; v.PctViewed = v.Avg_View_Duration_sec / v.Duration_sec * 100; });
+
+// metric: label, unit, higherIsBetter, formula text, function on a list of videos
+const div = (a, b) => b > 0 ? a / b : null;
+const S = (vs, f) => vs.reduce((t, v) => t + v[f], 0);
+const METRICS = [
+  ["ctr", "Thumbnail CTR", "%", true, "Views_from_Impressions / Thumbnail_Impressions × 100", vs => div(S(vs,"Views_from_Impressions"), S(vs,"Thumbnail_Impressions")) * 100],
+  ["eng", "Engagement rate", "%", true, "(Likes + Comments + Shares) / Total_Views × 100", vs => div(S(vs,"Video_Likes") + S(vs,"Comment_Count") + S(vs,"Shares"), S(vs,"Total_Views")) * 100],
+  ["com", "Comment rate", "%", true, "Comment_Count / Total_Views × 100", vs => div(S(vs,"Comment_Count"), S(vs,"Total_Views")) * 100],
+  ["shr", "Share rate", "%", true, "Shares / Total_Views × 100", vs => div(S(vs,"Shares"), S(vs,"Total_Views")) * 100],
+  ["pv", "Average % viewed", "%", true, "Avg_View_Duration_sec / Duration_sec × 100 (view-weighted for groups)", vs => div(vs.reduce((t, v) => t + v.PctViewed * v.Total_Views, 0), S(vs,"Total_Views"))],
+  ["sub", "Subscriber conversion", "%", true, "Subscribers_Gained / Total_Views × 100", vs => div(S(vs,"Subscribers_Gained"), S(vs,"Total_Views")) * 100],
+  ["actr", "Paid ad CTR", "%", true, "Ad_Clicks / Ad_Impressions × 100", vs => pct(div(S(vs,"Ad_Clicks"), S(vs,"Ad_Impressions")))],
+  ["cpc", "CPC", "₹", false, "Ad_Spend_INR / Ad_Clicks", vs => div(S(vs,"Ad_Spend_INR"), S(vs,"Ad_Clicks"))],
+  ["cpm", "CPM", "₹", false, "Ad_Spend_INR / Ad_Impressions × 1,000", vs => mul(div(S(vs,"Ad_Spend_INR"), S(vs,"Ad_Impressions")), 1000)],
+  ["pcr", "Purchase conversion", "%", true, "Ad_Conversions / Ad_Clicks × 100", vs => pct(div(S(vs,"Ad_Conversions"), S(vs,"Ad_Clicks")))],
+  ["cpa", "CPA", "₹", false, "Ad_Spend_INR / Ad_Conversions", vs => div(S(vs,"Ad_Spend_INR"), S(vs,"Ad_Conversions"))],
+  ["roas", "ROAS", "x", true, "Attributed_Revenue_INR / Ad_Spend_INR", vs => div(S(vs,"Attributed_Revenue_INR"), S(vs,"Ad_Spend_INR"))],
+];
+function pct(x) { return x === null ? null : x * 100; }
+function mul(x, k) { return x === null ? null : x * k; }
+
+function fmt(val, unit) {
+  if (val === null || isNaN(val)) return "N/A";
+  if (unit === "₹") return "₹" + (val < 100 ? val.toFixed(2) : Math.round(val).toLocaleString("en-IN"));
+  if (unit === "x") return val.toFixed(1) + "x";
+  return val.toFixed(2) + "%";
+}
+const money = x => x >= 1e7 ? "₹" + (x / 1e7).toFixed(2) + " crore" : "₹" + (x / 1e5).toFixed(2) + " lakh";
+
+let state = { group: "Theme", metric: "roas", sortKey: null, sortDesc: true, filter: "All" };
+
+// tiles
+const camp = id => METRICS.find(m => m[0] === id)[5](V);
+document.getElementById("tiles").innerHTML = [
+  ["Total views", (S(V,"Total_Views") / 1e6).toFixed(2) + " M"],
+  ["Ad spend", money(S(V,"Ad_Spend_INR"))],
+  ["Attributed revenue", money(S(V,"Attributed_Revenue_INR"))],
+  ["Purchases from ads", S(V,"Ad_Conversions").toLocaleString("en-IN")],
+  ["Campaign ROAS", fmt(camp("roas"), "x")],
+  ["Campaign CPA", fmt(camp("cpa"), "₹")],
+].map(([l, v]) => `<div class="tile"><div class="label">${l}</div><div class="value">${v}</div></div>`).join("");
+
+// controls
+const msel = document.getElementById("metric");
+msel.innerHTML = METRICS.map(m => `<option value="${m[0]}">${m[1]}</option>`).join("");
+msel.value = state.metric;
+msel.onchange = () => { state.metric = msel.value; state.sortKey = null; render(); };
+document.querySelectorAll("#groupSeg button").forEach(b => b.onclick = () => {
+  state.group = b.dataset.g; state.sortKey = null;
+  document.querySelectorAll("#groupSeg button").forEach(x => x.classList.toggle("on", x === b));
+  render();
+});
+const fsel = document.getElementById("filter");
+fsel.innerHTML = ["All", ...new Set(V.map(v => v.Theme))].map(t => `<option>${t}</option>`).join("");
+fsel.onchange = () => { state.filter = fsel.value; render(); };
+
+document.getElementById("defs").innerHTML = "<tr><th>Metric</th><th>Formula</th></tr>" +
+  METRICS.map(m => `<tr><td>${m[1]}</td><td>${m[4]}</td></tr>`).join("");
+
+function groups() {
+  if (state.group === "Video") {
+    const vs = state.filter === "All" ? V : V.filter(v => v.Theme === state.filter);
+    return vs.map(v => ({ name: v.Video_ID, sub: v.Theme.split(" ")[0] + " · " + v.Format, vids: [v] }));
+  }
+  const names = [...new Set(V.map(v => v[state.group]))];
+  return names.map(n => ({ name: n, vids: V.filter(v => v[state.group] === n) }));
+}
+
+function render() {
+  document.getElementById("filterWrap").style.display = state.group === "Video" ? "" : "none";
+  const m = METRICS.find(x => x[0] === state.metric);
+  const [, label, unit, higher] = m;
+  const campVal = m[5](V);
+  const rows = groups().map(g => ({ ...g, vals: Object.fromEntries(METRICS.map(x => [x[0], x[5](g.vids)])) }));
+
+  // chart
+  const withVal = rows.filter(r => r.vals[m[0]] !== null).sort((a, b) => higher ? b.vals[m[0]] - a.vals[m[0]] : a.vals[m[0]] - b.vals[m[0]]);
+  const na = rows.length - withVal.length;
+  const max = Math.max(campVal, ...withVal.map(r => r.vals[m[0]])) * 1.05;
+  document.getElementById("chartTitle").textContent = `${label} by ${state.group.toLowerCase()}`;
+  document.getElementById("chartNote").textContent = `Sorted best to worst (${higher ? "higher" : "lower"} is better). Campaign: ${fmt(campVal, unit)}.` + (na ? ` ${na} organic video(s) have no ad data and are not shown.` : "");
+  const best = withVal[0], worst = withVal[withVal.length - 1];
+  document.getElementById("takeaway").innerHTML = best
+    ? `<b>Best:</b> ${best.name} (${fmt(best.vals[m[0]], unit)}) &nbsp;·&nbsp; <b>Weakest:</b> ${worst.name} (${fmt(worst.vals[m[0]], unit)})`
+    : "No paid videos in this selection.";
+  document.getElementById("bars").innerHTML = withVal.map(r => {
+    const val = r.vals[m[0]];
+    const good = higher ? val >= campVal : val <= campVal;
+    return `<div class="bar-row"><div class="bar-name">${r.name}${r.sub ? `<br><small style="color:#5b6b7c">${r.sub}</small>` : ""}</div>
+      <div class="bar-track"><div class="bar ${good ? "" : "below"}" style="width:${val / max * 100}%"></div>
+      <div class="avg" style="left:${campVal / max * 100}%"></div></div>
+      <div class="bar-val">${fmt(val, unit)}</div></div>`;
+  }).join("");
+
+  // table
+  let tRows = rows.slice();
+  if (state.sortKey) {
+    tRows.sort((a, b) => {
+      const x = a.vals[state.sortKey], y = b.vals[state.sortKey];
+      if (x === null) return 1; if (y === null) return -1;
+      return state.sortDesc ? y - x : x - y;
+    });
+  }
+  const head = `<tr><th data-k="">${state.group}</th>` + METRICS.map(x =>
+    `<th data-k="${x[0]}" class="${state.sortKey === x[0] ? "sorted" : ""}">${x[1]}${x[2] === "₹" ? " (₹)" : x[2] === "x" ? " (x)" : " %"}</th>`).join("") + "</tr>";
+  const body = tRows.map(r => `<tr><td>${r.name}${r.sub ? " <small style='color:#5b6b7c'>(" + r.sub + ")</small>" : ""}</td>` +
+    METRICS.map(x => `<td class="${x[0] === state.metric ? "sel" : ""}">${fmt(r.vals[x[0]], x[2]).replace("₹", "").replace(/x$|%$/, "")}</td>`).join("") + "</tr>").join("");
+  const total = `<tr class="total"><td>Campaign</td>` + METRICS.map(x => `<td>${fmt(x[5](V), x[2]).replace("₹", "").replace(/x$|%$/, "")}</td>`).join("") + "</tr>";
+  const tbl = document.getElementById("tbl");
+  tbl.innerHTML = head + body + total;
+  tbl.querySelectorAll("th[data-k]").forEach(th => th.onclick = () => {
+    const k = th.dataset.k; if (!k) return;
+    if (state.sortKey === k) state.sortDesc = !state.sortDesc; else { state.sortKey = k; state.sortDesc = true; }
+    render();
+  });
+}
+render();
+</script>
+</body>
+</html>
